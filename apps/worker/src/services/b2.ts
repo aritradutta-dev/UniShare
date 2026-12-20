@@ -1,3 +1,6 @@
+import { SignatureV4 } from '@smithy/signature-v4'
+import { Sha256WebCrypto } from '@smithy/core/checksum'
+import { HttpRequest } from '@smithy/core/transport'
 import { XMLParser } from 'fast-xml-parser'
 import { CHUNK, FRAME_OVERHEAD } from '@unishare/shared/constants'
 import { base64 } from '@unishare/shared/crypto'
@@ -37,27 +40,51 @@ type Upload = { Key: string; UploadId: string }
 
 export async function bucket(env: Env) {
   check(env.B2_APP_KEY && env.B2_KEY_ID && env.B2_BUCKET && env.B2_ENDPOINT, 503, 'relay_not_configured')
-  const { AwsClient } = await import('aws4fetch')
   const region = new URL(env.B2_ENDPOINT).hostname.split('.')[1]
-  const client = new AwsClient({
-    accessKeyId: env.B2_KEY_ID,
-    secretAccessKey: env.B2_APP_KEY,
-    service: 's3',
+  const signer = new SignatureV4({
+    credentials: { accessKeyId: env.B2_KEY_ID, secretAccessKey: env.B2_APP_KEY },
     region,
-    retries: 0,
+    service: 's3',
+    sha256: Sha256WebCrypto,
+    uriEscapePath: false,
   })
+  function request(url: URL, method: string, headers: Record<string, string>, body?: string) {
+    return new HttpRequest({
+      protocol: url.protocol,
+      hostname: url.hostname,
+      method,
+      path: url.pathname,
+      query: Object.fromEntries(url.searchParams),
+      headers: { host: url.host, ...headers },
+      body,
+    })
+  }
+  const client: Signer = {
+    async sign(path, method, headers) {
+      const url = new URL(path)
+      const signed = await signer.presign(
+        request(url, method, { ...headers, 'x-amz-content-sha256': 'UNSIGNED-PAYLOAD' }),
+        { expiresIn: 120 },
+      )
+      for (const [name, value] of Object.entries(signed.query ?? {})) {
+        check(typeof value === 'string', 502, 'invalid_signed_url')
+        url.searchParams.set(name, value)
+      }
+      return url.href
+    },
+    async fetch(path, { method, body, headers }) {
+      const signed = await signer.sign(request(new URL(path), method, headers, body))
+      return fetch(path, { method, body, headers: signed.headers, redirect: 'error' })
+    },
+  }
   return new Bucket(env.B2_ENDPOINT + '/' + env.B2_BUCKET + '/', client)
 }
 type Signer = {
-  sign(
+  sign(url: string, method: string, headers: Record<string, string>): Promise<string>
+  fetch(
     url: string,
-    options: {
-      method: string
-      headers: Record<string, string>
-      aws: { signQuery: boolean; allHeaders: boolean }
-    },
-  ): Promise<{ url: string }>
-  fetch(url: string, options: RequestInit): Promise<Response>
+    options: { method: string; body?: string; headers: Record<string, string> },
+  ): Promise<Response>
 }
 export class Bucket {
   base: string
@@ -81,19 +108,19 @@ export class Bucket {
     return uploadId
   }
   async sign(file: Relay, part?: number) {
-    const params = new URLSearchParams({ 'X-Amz-Expires': '120' })
+    const params = new URLSearchParams()
     const headers: Record<string, string> = {}
     if (part !== undefined) {
       headers['content-length'] = String(partSize(file, part))
       params.set('partNumber', String(part))
       params.set('uploadId', file.uploadId!)
     }
-    const signed = await this.client.sign(this.base + file.key + '?' + params, {
-      method: part ? 'PUT' : 'GET',
+    const url = await this.client.sign(
+      this.base + file.key + '?' + params,
+      part ? 'PUT' : 'GET',
       headers,
-      aws: { signQuery: true, allHeaders: true },
-    })
-    return { url: signed.url, expiresIn: 120 }
+    )
+    return { url, expiresIn: 120 }
   }
   async complete(file: Relay, etags: string[]) {
     check(etags.length === file.parts, 400, 'part_count_mismatch')

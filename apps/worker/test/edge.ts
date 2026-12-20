@@ -1,13 +1,15 @@
+import { exerciseClient } from '../../web/test/integration.ts'
 import app from '../src/index.ts'
 export { SessionDO, CodeLockDO } from '../src/index.ts'
 import { ephemeral, sessionKey, seal, open } from '@unishare/shared/crypto'
-import { Bucket } from '../src/services/b2.ts'
+import { bucket, reservation, Bucket } from '../src/services/b2.ts'
 
 const assert = (v: unknown, msg: string) => {
   if (!v) throw new Error(msg)
 }
 export default {
   async test(_: unknown, env: any) {
+    await exerciseClient(env)
     const api = async (
       path: string,
       body?: unknown,
@@ -37,6 +39,18 @@ export default {
       assert(res.headers.get('access-control-allow-origin') === env.APP_ORIGIN, 'missing cors')
       return data
     }
+    const b2 = await bucket({
+      ...env,
+      B2_ENDPOINT: 'https://s3.us-west-004.backblazeb2.com',
+      B2_BUCKET: 'demo',
+      B2_KEY_ID: 'demo',
+      B2_APP_KEY: 'test-only',
+    })
+    const signed = await b2.sign({ ...reservation('room', 'file', 23), uploadId: 'demo' }, 1)
+    assert(
+      new URL(signed.url).searchParams.get('X-Amz-SignedHeaders') === 'content-length;host',
+      'Worker upload signing',
+    )
     const cleanup = new Bucket('https://storage.test/', {
       async sign() {
         throw new Error('unexpected signing')

@@ -132,7 +132,7 @@ app.all('/sessions/:sessionId/*', async (c) => {
   const path = new URL(c.req.url).pathname.slice(('/sessions/' + id).length)
   // Namespace-only operations (/init, /request, /takedown) must never be forwarded.
   check(
-    /^\/(ws|state|code|end|ice|reports|drive\/(start|connect|picker|files|disconnect|download\/[\w-]+)|relay\/[\w-]+\/(start|part|complete|download|done))$/.test(
+    /^\/(ws|state|code|end|leave|ice|reports|drive\/(start|connect|picker|files|disconnect|download\/[\w-]+)|relay\/[\w-]+\/(start|part|complete|download|done))$/.test(
       path,
     ),
     404,

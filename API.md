@@ -1,6 +1,6 @@
-# UniShare frontend handoff
+# UniShare API and browser protocol
 
-Use `@unishare/shared/protocol` for Zod schemas and TypeScript types, `@unishare/shared/crypto` for browser crypto helpers and `@unishare/shared/constants` for chunk sizes. The source is under `packages/shared/src`. A separate frontend repository can import that package from a shared workspace or copy the three files and use the same Zod version.
+Use `@unishare/shared/protocol` for Zod schemas and TypeScript types, `@unishare/shared/crypto` for browser crypto helpers and `@unishare/shared/constants` for chunk sizes. The source is under `packages/shared/src`. The web app uses these modules in [the session controller](apps/web/src/session.ts).
 
 ## Pair two devices
 
@@ -68,6 +68,7 @@ Prefix these routes with `/sessions/:sessionId`. Use `Authorization: Bearer <cre
 | --- | --- |
 | GET /state | Approved peers get self ID, peers, items, recent activity, driveConnected and session expiresAt. Polling does not extend the session. |
 | POST /code | Host rotates code and QR together. Outstanding requests are denied. Returns new invite fields. |
+| POST /leave | A pending guest cancels a join request or an approved guest leaves. The host receives the updated roster or JOIN_CANCELLED. |
 | POST /end | Host ends the room and starts cleanup. |
 | GET /ice | After approval, returns iceServers for RTCPeerConnection, turn and optional ttl in seconds. |
 | POST /reports | Approved peer submits `{reason}` with spam, illegal_content, harassment or other. Returns reportId. |
@@ -79,20 +80,21 @@ Send a JSON string per frame. Read the TypeScript union in `packages/shared/src/
 
 | Event | Handling |
 | --- | --- |
+| JOIN_CANCELLED | Remove the pending prompt for peerId. |
 | SESSION_STATE | Server sends self, peers, expiresAt and the last 50 activity events. Update presence and close connections to removed peers. |
 | TRANSFER_LIST_SYNC | Host publishes the entire items array, up to 200 entries and 64 KiB per frame. Server broadcasts the authoritative list. Abort removed downloads immediately. |
 | WEBRTC_SIGNAL | Send `{type,toPeerId,payload}` with SDP or ICE candidate JSON. Server supplies fromPeerId. The host can offer after approval. Buffer ICE until remote SDP is set. |
 | CHAT_FALLBACK | Send `{type,toPeerId,msgId,ivB64,ciphertextB64}`. Server supplies fromPeerId and ts. Encrypt per recipient. Offline peers get up to 50 queued messages/receipts totaling 1.5 MB on reconnect. Deduplicate by sender and msgId. |
 | CHAT_RECEIPT, TYPING | Include toPeerId plus msgId and status (delivered/read) for receipts, or typing (boolean) for typing indicators. |
 | DOWNLOAD | Send itemId, mode (direct/turn/b2/drive), status (started/completed/failed). Activity is client-reported. |
-| ACTIVITY_HEARTBEAT | Include activeTransfers. Send on meaningful actions and every 20 seconds during active transfers. A periodic idle heartbeat would keep the room alive. |
+| ACTIVITY_HEARTBEAT | Include activeTransfers. Send on meaningful actions and every 15 seconds during active transfers. A periodic idle heartbeat would keep the room alive. |
 | SESSION_WARNING | Server sends expiresAt after 25 idle minutes. Send EXTEND_SESSION on user action and handle SESSION_EXTENDED. |
 | KICK, END_SESSION | Host sends peerId for KICK. END_SESSION has no payload. |
 | SESSION_ENDED, ERROR | Clear keys, stop streams and close channels on termination. Errors include error codes. A replaced socket closes with 4000. Avoid automatic reconnection for 4000/4001. |
 
 Each item includes `id, source, name, size, mimeType, isFolder, addedAt`. Use stable unique IDs of 1–128 letters, digits, underscores or hyphens. For gdrive items use the Google file ID and original Google MIME type. Render labels as text. Only expose intended items.
 
-**Direct transfer.** Open an ordered chat channel and a file channel per transfer. Validate each FILE_REQ against the current approved peer and list, including resumeOffset. Send 16 KiB chunks with backpressure. Progress, file hashing, disk writes and Mega decryption belong on the devices. Send large chat attachments via the transfer channel.
+**Direct transfer.** Open an ordered chat channel and a file channel per transfer. Validate each FILE_REQ against the current approved peer and list, including resumeOffset. Send 16 KiB chunks with backpressure. The browser tracks progress, hashes files and writes to disk. Send large chat attachments via the transfer channel.
 
 **Encrypted fallback.** For each host–guest pair call `seal(chatKey, encodedMessage, [sessionId, fromPeerId, toPeerId, msgId].join(":"))`. Use `open` with identical context. For group fallback the host can decrypt incoming guest messages and re-encrypt for each other guest, preserving the original sender inside the encrypted payload. The server cannot enforce encryption of opaque bytes. Never send plaintext or keys in signaling.
 

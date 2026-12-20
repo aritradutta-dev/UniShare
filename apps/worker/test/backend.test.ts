@@ -15,7 +15,7 @@ import { control, join } from '@unishare/shared/protocol'
 import { CHUNK } from '@unishare/shared/constants'
 import app from '../src/index.ts'
 import { code, digest, token } from '../src/services/pairing.ts'
-import { Bucket, reservation, partSize } from '../src/services/b2.ts'
+import { bucket, Bucket, reservation, partSize } from '../src/services/b2.ts'
 import * as google from '../src/services/google-drive.ts'
 import { ice } from '../src/services/turn.ts'
 import { CodeLockDO } from '../src/durable-objects/CodeLockDO.ts'
@@ -113,18 +113,19 @@ test('relay presigner receives a fixed key, exact encrypted length, short expiry
   file.uploadId = 'test/+'
   assert.equal(partSize(file, 1), CHUNK + 28)
   assert.equal(partSize(file, 2), 30)
-  const b = new Bucket('https://storage.test/bucket/', {
-    async sign(url, options) {
-      const u = new URL(url)
-      assert.equal(u.pathname, '/bucket/sessions/room/file')
-      assert.equal(u.searchParams.get('uploadId'), 'test/+')
-      assert.equal(u.searchParams.get('X-Amz-Expires'), '120')
-      assert.equal(options.headers['content-length'], '30')
-      assert.equal(options.aws.allHeaders, true)
-      return { url }
-    },
+  const b = await bucket({
+    B2_ENDPOINT: 'https://s3.us-west-004.backblazeb2.com',
+    B2_BUCKET: 'bucket',
+    B2_KEY_ID: 'demo',
+    B2_APP_KEY: 'test-only',
   })
-  await b.sign(file, 2)
+  const url = new URL((await b.sign(file, 2)).url)
+  assert.equal(url.pathname, '/bucket/sessions/room/file')
+  assert.equal(url.searchParams.get('uploadId'), 'test/+')
+  assert.equal(url.searchParams.get('X-Amz-Expires'), '120')
+  assert.equal(url.searchParams.get('X-Amz-SignedHeaders'), 'content-length;host')
+  assert.match(url.searchParams.get('X-Amz-Signature'), /^[a-f0-9]{64}$/)
+  assert.equal(new URL((await b.sign(file)).url).searchParams.get('X-Amz-SignedHeaders'), 'host')
   await assert.rejects(b.sign(file, 3))
   await assert.rejects(b.complete(file, ['only1']))
 })

@@ -103,6 +103,7 @@ export type ServerMessage =
       ts: number
     })
   | Activity
+  | { type: 'JOIN_CANCELLED'; peerId: string }
   | { type: 'JOIN_REQUEST'; peerId: string; deviceName: string; pubKeyJwk: PublicKey; binding: string }
   | {
       type: 'SESSION_STATE'

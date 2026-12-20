@@ -1,0 +1,31 @@
+{
+  "name": "@unishare/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5173 --strictPort"
+  },
+  "dependencies": {
+    "@unishare/shared": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "qrcode": "1.5.4",
+    "lucide-react": "0.577.0",
+    "zustand": "5.0.15",
+    "@noble/hashes": "2.2.0",
+    "zod": "4.6.7",
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "vite": "6.4.5",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@types/qrcode": "1.5.6",
+    "tailwindcss": "4.3.3",
+    "@tailwindcss/vite": "4.3.3",
+    "typescript": "5.9.3"
+  }
+}

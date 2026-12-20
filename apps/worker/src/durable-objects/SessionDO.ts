@@ -67,6 +67,7 @@ export class SessionDO {
   warn: number
   kill: number
   cleaning = false
+  private lastTimerSync = 0
   constructor(ctx: DurableObjectState, env: Env) {
     this.ctx = ctx
     this.env = env
@@ -109,11 +110,15 @@ export class SessionDO {
   touch() {
     const r = this.live()
     const extended = r.warned
+    const refresh = Date.now() - this.lastTimerSync >= 5000
     r.last = Date.now()
     r.warned = false
     this.save()
     if (extended) {
       this.ctx.waitUntil(this.schedule())
+    }
+    if (extended || refresh) {
+      this.lastTimerSync = r.last
       this.broadcast({ type: 'SESSION_EXTENDED', expiresAt: r.last + this.kill })
     }
   }
@@ -149,6 +154,7 @@ export class SessionDO {
   remove(p: Peer, reason: 'removed' | 'denied') {
     const r = this.live()
     check(p.role === 'guest', 403, 'cannot_remove_host')
+    if (!p.approved) send(this.socket(r.peers[0]), { type: 'JOIN_CANCELLED', peerId: p.peerId })
     r.peers = r.peers.filter((a) => a !== p)
     this.clearMailbox(p)
     for (const [k, m] of this.kv.list<ServerMessage>({ prefix: 'mail:' })) {
@@ -342,6 +348,11 @@ export class SessionDO {
         'upgrade_required',
       )
       return this.upgrade(p)
+    }
+    if (path === 'leave' && req.method === 'POST') {
+      this.remove(p, 'removed')
+      this.roster()
+      return json({ ok: true })
     }
     this.verify(p)
     const action = req.method + ' ' + path

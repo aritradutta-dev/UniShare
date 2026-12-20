@@ -14,8 +14,6 @@ try {
     [
       join(test, 'edge.ts'),
       '--bundle',
-      // This scenario has no storage credentials. Signing is covered by provider tests.
-      '--external:aws4fetch',
       '--format=esm',
       '--platform=browser',
       '--outfile=' + join(work, 'dist', 'test.mjs'),

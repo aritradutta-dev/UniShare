@@ -6,13 +6,16 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "pnpm --filter @unishare/worker dev",
-    "check": "tsc --noEmit",
-    "test": "node --test apps/worker/test/*.test.ts",
-    "deploy": "pnpm --filter @unishare/worker run deploy",
-    "db:local": "pnpm --filter @unishare/worker exec wrangler d1 migrations apply unishare-db --local",
+    "dev": "pnpm build && pnpm --parallel --filter @unishare/worker --filter @unishare/web run dev",
+    "check": "tsc --noEmit && pnpm --filter @unishare/web run check",
+    "test": "node --test apps/worker/test/*.test.ts apps/web/test/*.test.ts",
+    "deploy": "pnpm build && pnpm --filter @unishare/worker run deploy",
+    "db:local": "node -e \"require('node:fs').mkdirSync('apps/web/dist',{recursive:true})\" && pnpm --filter @unishare/worker exec wrangler d1 migrations apply unishare-db --local",
     "test:edge": "pnpm --filter @unishare/worker run test:edge",
-    "smoke": "node apps/worker/test/smoke.mjs"
+    "smoke": "node apps/worker/test/smoke.mjs",
+    "dev:api": "pnpm build && pnpm --filter @unishare/worker run dev",
+    "dev:web": "pnpm --filter @unishare/web run dev",
+    "build": "pnpm --filter @unishare/web run build"
   },
   "devDependencies": {
     "typescript": "5.9.3",
