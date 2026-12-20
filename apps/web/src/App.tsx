@@ -453,13 +453,77 @@ function Devices({ manage }: { manage: () => void }) {
 }
 type Overlay =
   | 'Drive'
-  | 'Dropbox'
-  | 'OneDrive'
+  | 'MEGA'
   | 'Session'
   | 'End session'
   | 'Leave session'
   | 'Receive instead'
   | 'Report'
+function MegaPanel({ browse, close }: { browse: () => void; close: () => void }) {
+  const s = useSession()
+  const [link, setLink] = useState('')
+  const [invalid, setInvalid] = useState('')
+  const connected = s.phase === 'active' && s.peers.length > 1
+  function sendLink() {
+    const value = link.trim()
+    try {
+      const u = new URL(value)
+      if (u.protocol !== 'https:' || (u.hostname !== 'mega.nz' && u.hostname !== 'www.mega.nz'))
+        throw new Error()
+    } catch {
+      setInvalid('Enter a valid https://mega.nz/ link.')
+      return
+    }
+    setInvalid('')
+    run(
+      session.note(value).then(() => {
+        setLink('')
+        close()
+        session.showChat(true)
+      }),
+    )
+  }
+  return (
+    <>
+      <p>
+        Paste a MEGA share link to send it over encrypted chat, or choose a file from your synced
+        MEGAsync folder.
+      </p>
+      <div className="stack">
+        <label className="search">
+          <Link2 size={16} />
+          <input
+            type="url"
+            placeholder="https://mega.nz/file/…"
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value)
+              if (invalid) setInvalid('')
+            }}
+          />
+        </label>
+        {invalid && <small className="danger">{invalid}</small>}
+        <button className="primary" disabled={!connected || !link.trim()} onClick={sendLink}>
+          <Link2 size={16} />
+          Share MEGA link in chat
+        </button>
+        {!connected && (
+          <small className="muted">Connect another device to send a MEGA link in chat.</small>
+        )}
+      </div>
+      <div className="row">
+        <button className="quiet" onClick={browse}>
+          <FolderOpen size={16} />
+          Browse synced files
+        </button>
+        <a className="pill" href="https://mega.nz/fm" target="_blank" rel="noopener noreferrer">
+          Open MEGA
+          <ArrowRight size={14} />
+        </a>
+      </div>
+    </>
+  )
+}
 export function App({ invite }: { invite?: string }) {
   const s = useSession()
   const [modal, show] = useState<Overlay>()
@@ -496,8 +560,7 @@ export function App({ invite }: { invite?: string }) {
     }
   }, [])
   useEffect(() => {
-    if (!active && modal && modal !== 'Dropbox' && modal !== 'OneDrive' && modal !== 'Drive')
-      show(undefined)
+    if (!active && modal && modal !== 'MEGA' && modal !== 'Drive') show(undefined)
   }, [active])
   useEffect(() => {
     if (s.host && s.phase === 'active' && matchMedia('(max-width:767px)').matches)
@@ -631,13 +694,9 @@ export function App({ invite }: { invite?: string }) {
                       <Triangle size={16} />
                       Drive{s.drive && <Check size={13} />}
                     </button>
-                    <button disabled={!onIdle && !active} onClick={() => show('Dropbox')}>
+                    <button disabled={!onIdle && !active} onClick={() => show('MEGA')}>
                       <Cloud size={18} />
-                      Dropbox
-                    </button>
-                    <button disabled={!onIdle && !active} onClick={() => show('OneDrive')}>
-                      <FolderOpen size={17} />
-                      OneDrive
+                      MEGA
                     </button>
                   </div>
                 </section>
@@ -766,23 +825,14 @@ export function App({ invite }: { invite?: string }) {
             <Devices manage={end} />
           ) : modal === 'Drive' ? (
             <Drive close={close} />
-          ) : modal === 'Dropbox' || modal === 'OneDrive' ? (
-            <>
-              <p>
-                Choose a file from your synced {modal} folder in the device’s file picker. Make sure the
-                file is available offline first.
-              </p>
-              <button
-                className="primary"
-                onClick={() => {
-                  close()
-                  file.current?.click()
-                }}
-              >
-                <FolderOpen size={16} />
-                Browse files
-              </button>
-            </>
+          ) : modal === 'MEGA' ? (
+            <MegaPanel
+              close={close}
+              browse={() => {
+                close()
+                file.current?.click()
+              }}
+            />
           ) : modal === 'Report' ? (
             <>
               <p>What happened?</p>

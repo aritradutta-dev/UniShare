@@ -30,7 +30,7 @@ binding = "ANALYTICS"
 dataset = "unishare_metrics"
 
 [vars]
-APP_ORIGIN = "https://unishare.aritradutta7858.workers.dev"
+APP_ORIGIN = "https://unishare.flameindark.team"
 SESSION_IDLE_WARN_MS = "20000"
 SESSION_IDLE_KILL_MS = "60000"
 RELAY_SESSION_CAP_BYTES = "5368709120"

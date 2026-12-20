@@ -37,7 +37,7 @@ The smoke test creates a temporary host and guest, verifies approval, transfer l
 
 - Direct downloads use ordered 16 KiB WebRTC chunks, receiver acknowledgements, a retry from the written offset and a SHA-256 check. Where supported the browser streams to a chosen file or a new folder. Other browsers use a temporary browser file for downloads above 64 MiB. Device space and browser storage limits apply. Enable multiple downloads if the browser prompts.
 - The folder button packs up to 2,000 files totaling 64 MiB into a ZIP. For larger folders, select a prebuilt ZIP. A transfer list can contain up to 200 files within the 64 KiB metadata limit.
-- Google Drive supports account linking, file selection and downloads when configured. The Dropbox and OneDrive buttons open the device file picker for locally synced files. MEGA account access is outside this build.
+- Google Drive supports account linking, file selection and downloads when configured. The MEGA button shares `mega.nz` links over encrypted chat or opens the device file picker for locally synced files.
 - The host forwards text and small attachments between guests. Attachments above 365 KiB use a direct connection. Large guest attachments go to the host only. Camera controls use the device's photo and video picker. Photos taken through the photo control are re-encoded as JPEG. Videos and regular attachments retain their original metadata.
 - The invite lasts five minutes. The room can have five guests, enters sleep mode after 20 seconds of inactivity, and expires after 1 minute of inactivity. Refreshing clears local keys and selected files. Only the theme preference persists in local storage.
 

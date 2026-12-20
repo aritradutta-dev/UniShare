@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Video, Check, CheckCheck, Paperclip, Send, X, Download } from 'lucide-react'
+import {
+  Camera,
+  Video,
+  Check,
+  CheckCheck,
+  Paperclip,
+  Send,
+  X,
+  Download,
+  SwitchCamera,
+} from 'lucide-react'
 import { bytes } from '@unishare/shared/crypto'
 import { session, useSession, run } from './model.ts'
 import { size, saveBlob } from './files.ts'
@@ -25,6 +35,158 @@ async function photo(file: File) {
     image.close()
   }
 }
+async function captureFrame(video: HTMLVideoElement) {
+  const w = video.videoWidth
+  const h = video.videoHeight
+  if (!w || !h) throw new Error('Camera is not ready yet.')
+  const canvas = document.createElement('canvas')
+  const scale = Math.min(1, 1600 / Math.max(w, h))
+  canvas.width = Math.round(w * scale)
+  canvas.height = Math.round(h * scale)
+  canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height)
+  const clean = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('Could not capture photo.'))),
+      'image/jpeg',
+      0.82,
+    ),
+  )
+  return new File([clean], 'Photo.jpg', { type: 'image/jpeg' })
+}
+function CameraModal({
+  onCapture,
+  onFallback,
+  close,
+}: {
+  onCapture: (file: File) => void
+  onFallback: () => void
+  close: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [facing, setFacing] = useState<'environment' | 'user'>('environment')
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  const [taking, setTaking] = useState(false)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  useEffect(() => {
+    let active = true
+    let stream: MediaStream | undefined
+    setReady(false)
+    setError('')
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
+      .then((s) => {
+        if (!active) {
+          for (const t of s.getTracks()) t.stop()
+          return
+        }
+        stream = s
+        if (videoRef.current) {
+          videoRef.current.srcObject = s
+          void videoRef.current.play().catch(() => {})
+        }
+      })
+      .catch((e: unknown) => {
+        if (!active) return
+        const name = e instanceof Error ? e.name : ''
+        setError(
+          name === 'NotAllowedError' || name === 'PermissionDeniedError'
+            ? 'Camera permission denied. Allow camera access in your browser settings or choose an image file.'
+            : name === 'NotFoundError' || name === 'DevicesNotFoundError'
+              ? 'No camera found on this device. You can choose an image file instead.'
+              : 'Could not open the camera. Try again or choose an image file.',
+        )
+      })
+    return () => {
+      active = false
+      for (const t of stream?.getTracks() ?? []) t.stop()
+    }
+  }, [facing])
+  async function snap() {
+    if (!videoRef.current) return
+    setTaking(true)
+    try {
+      const file = await captureFrame(videoRef.current)
+      onCapture(file)
+      close()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not capture photo.')
+    } finally {
+      setTaking(false)
+    }
+  }
+  return (
+    <dialog
+      ref={dialog}
+      aria-label="Camera"
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === dialog.current) close()
+      }}
+    >
+      <section className="dialog-content">
+        <div className="row">
+          <h2>Take photo</h2>
+          <button className="icon" type="button" onClick={close} aria-label="Close">
+            <X />
+          </button>
+        </div>
+        {error ? (
+          <p className="muted">{error}</p>
+        ) : (
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            onLoadedMetadata={() => setReady(true)}
+            className={'camera-preview' + (facing === 'user' ? ' is-front' : '')}
+          />
+        )}
+        <div className="row">
+          <button
+            className="quiet"
+            type="button"
+            onClick={() => {
+              close()
+              onFallback()
+            }}
+          >
+            Choose file
+          </button>
+          <div className="group">
+            {!error && (
+              <button
+                className="icon"
+                type="button"
+                aria-label="Switch camera"
+                title="Switch camera"
+                onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))}
+              >
+                <SwitchCamera />
+              </button>
+            )}
+            <button
+              className="primary"
+              type="button"
+              disabled={!ready || taking || !!error}
+              onClick={() => void snap()}
+            >
+              <Camera size={16} />
+              {taking ? 'Capturing…' : 'Capture'}
+            </button>
+          </div>
+        </div>
+      </section>
+    </dialog>
+  )
+}
 function Attachment({ message: m }: { message: Message }) {
   const f = m.attachment!
   const image = m.inline && /^image\/(png|jpeg|gif|webp)$/.test(f.mimeType)
@@ -47,6 +209,7 @@ export function Chat() {
   const [text, setText] = useState('')
   const [file, setFile] = useState<File>()
   const [sending, setSending] = useState(false)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null),
     camera = useRef<HTMLInputElement>(null),
     video = useRef<HTMLInputElement>(null),
@@ -163,7 +326,10 @@ export function Chat() {
           className="icon"
           type="button"
           disabled={!ready || sending}
-          onClick={() => camera.current?.click()}
+          onClick={() => {
+            if (typeof navigator.mediaDevices?.getUserMedia === 'function') setCameraOpen(true)
+            else camera.current?.click()
+          }}
         >
           <Camera />
         </button>
@@ -198,6 +364,13 @@ export function Chat() {
           <Send />
         </button>
       </form>
+      {cameraOpen && (
+        <CameraModal
+          onCapture={(f) => setFile(f)}
+          onFallback={() => camera.current?.click()}
+          close={() => setCameraOpen(false)}
+        />
+      )}
     </section>
   )
 }

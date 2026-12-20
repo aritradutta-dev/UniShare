@@ -612,7 +612,7 @@ strong {
 }
 .providers {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
 }
 .providers button {
   border-radius: 12px;
@@ -770,6 +770,16 @@ dialog::backdrop {
 .qr {
   align-self: center;
   border-radius: 12px;
+}
+.camera-preview {
+  width: 100%;
+  max-height: 55svh;
+  border-radius: 12px;
+  background: #000;
+  object-fit: cover;
+}
+.camera-preview.is-front {
+  transform: scaleX(-1);
 }
 .devices {
   gap: 15px;
