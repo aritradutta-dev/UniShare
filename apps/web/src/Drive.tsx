@@ -115,10 +115,27 @@ async function picker(onPick: (files: DriveFile[]) => void) {
 export function Drive({ close }: { close: () => void }) {
   const { drive, phase } = useSession()
   const [loading, setLoading] = useState(false)
+  const [status, setStatus] = useState<'checking' | 'ready' | 'unconfigured' | 'error'>('checking')
   const [folders, setFolders] = useState([{ id: 'root', name: 'My Drive' }])
   const [list, setList] = useState<Listing>({ files: [] })
   const [query, setQuery] = useState('')
   const current = folders.at(-1)!
+  useEffect(() => {
+    let alive = true
+    fetch(session.api.base + '/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { drive?: boolean } | null) => {
+        if (!alive) return
+        if (typeof data?.drive === 'boolean') setStatus(data.drive ? 'ready' : 'unconfigured')
+        else setStatus('error')
+      })
+      .catch(() => {
+        if (alive) setStatus('error')
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
   async function load(page?: string) {
     setLoading(true)
     try {
@@ -146,26 +163,67 @@ export function Drive({ close }: { close: () => void }) {
       session.fail(e)
     }
   }
-  if (!drive)
+  if (!drive) {
+    if (status === 'unconfigured')
+      return (
+        <>
+          <p>
+            Google Drive is not configured on this server yet. Add the{' '}
+            <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, and{' '}
+            <code>TOKEN_ENCRYPTION_KEY</code> secrets to the Cloudflare Worker (with redirect URI{' '}
+            <code>{location.origin}/oauth/google</code>) and try again.
+          </p>
+          <button className="quiet" onClick={close}>
+            Close
+          </button>
+        </>
+      )
+    if (status === 'error')
+      return (
+        <>
+          <p>Could not check Google Drive status. Make sure the server is reachable and try again.</p>
+          <button className="quiet" onClick={close}>
+            Close
+          </button>
+        </>
+      )
     return (
       <>
         <p>Choose files from Google Drive. Only the items you add to the transfer list are shared.</p>
-        <button
-          disabled={phase !== 'active' || loading}
-          className="primary"
-          onClick={() => {
-            setLoading(true)
-            run(authorize().finally(() => setLoading(false)))
-          }}
-        >
-          {loading
-            ? 'Waiting for Google…'
-            : phase === 'active'
-              ? 'Connect Google Drive'
-              : 'Connecting to UniShare…'}
-        </button>
+        {phase === 'idle' ? (
+          <button
+            disabled={status === 'checking' || loading}
+            className="primary"
+            onClick={() => {
+              setLoading(true)
+              run(session.start({ allowEmpty: true }).finally(() => setLoading(false)))
+            }}
+          >
+            {status === 'checking'
+              ? 'Checking Google Drive…'
+              : loading
+                ? 'Starting session…'
+                : 'Start session to connect Drive'}
+          </button>
+        ) : (
+          <button
+            disabled={phase !== 'active' || loading}
+            className="primary"
+            onClick={() => {
+              setLoading(true)
+              run(authorize().finally(() => setLoading(false)))
+            }}
+          >
+            {loading
+              ? 'Waiting for Google…'
+              : phase === 'active'
+                ? 'Connect Google Drive'
+                : 'Connecting to UniShare…'}
+          </button>
+        )}
       </>
     )
+  }
   return (
     <>
       {key && project && (

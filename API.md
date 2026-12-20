@@ -87,8 +87,8 @@ Send a JSON string per frame. Read the TypeScript union in `packages/shared/src/
 | CHAT_FALLBACK | Send `{type,toPeerId,msgId,ivB64,ciphertextB64}`. Server supplies fromPeerId and ts. Encrypt per recipient. Offline peers get up to 50 queued messages/receipts totaling 1.5 MB on reconnect. Deduplicate by sender and msgId. |
 | CHAT_RECEIPT, TYPING | Include toPeerId plus msgId and status (delivered/read) for receipts, or typing (boolean) for typing indicators. |
 | DOWNLOAD | Send itemId, mode (direct/turn/b2/drive), status (started/completed/failed). Activity is client-reported. |
-| ACTIVITY_HEARTBEAT | Include activeTransfers. Send on meaningful actions and every 15 seconds during active transfers. A periodic idle heartbeat would keep the room alive. |
-| SESSION_WARNING | Server sends expiresAt after 25 idle minutes. Send EXTEND_SESSION on user action and handle SESSION_EXTENDED. |
+| ACTIVITY_HEARTBEAT | Include activeTransfers. Send on meaningful actions and every 10 seconds during active transfers. A periodic idle heartbeat would keep the room alive. |
+| SESSION_WARNING | Server sends expiresAt after 20 idle seconds (sleep mode). Send EXTEND_SESSION on user action to wake up and handle SESSION_EXTENDED. |
 | KICK, END_SESSION | Host sends peerId for KICK. END_SESSION has no payload. |
 | SESSION_ENDED, ERROR | Clear keys, stop streams and close channels on termination. Errors include error codes. A replaced socket closes with 4000. Avoid automatic reconnection for 4000/4001. |
 

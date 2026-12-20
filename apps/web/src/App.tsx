@@ -3,7 +3,6 @@ import {
   CloudUpload,
   Cloud,
   FolderOpen,
-  Star,
   Moon,
   Sun,
   Triangle,
@@ -27,6 +26,7 @@ import { zipSync } from 'fflate'
 import type { TransferItem } from '@unishare/shared/protocol'
 import { Chat } from './Chat.tsx'
 import { Drive } from './Drive.tsx'
+import { StarsButton } from './StarsButton.tsx'
 import { session, useSession, clock, run } from './model.ts'
 import { size, chooseFolder } from './files.ts'
 
@@ -54,16 +54,24 @@ function Top({ manage }: { manage: () => void }) {
   useEffect(() => {
     fetch('https://api.github.com/repos/' + repo, { credentials: 'omit' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((r) => setStars(r?.stargazers_count))
+      .then((r) => {
+        if (typeof r?.stargazers_count === 'number') setStars(r.stargazers_count)
+      })
       .catch(() => {})
   }, [])
   return (
     <header className="top row">
       <div className="group timer">
-        <span className={'dot ' + s.phase} />
-        <span>{s.phase === 'retrying' ? 'Reconnecting' : 'Session timer'}</span>
-        <time title={s.expiresAt ? 'Time until idle expiry' : 'Timer starts when a session opens'}>
-          {s.expiresAt ? clock(s.expiresAt - now) : '30:00'}
+        <span className={'dot ' + (s.warning ? 'sleep' : s.phase)} />
+        <span>
+          {s.phase === 'retrying'
+            ? 'Reconnecting'
+            : s.warning
+              ? 'Sleep mode'
+              : 'Session timer'}
+        </span>
+        <time title={s.expiresAt ? 'Time until session ends' : 'Timer starts when a session opens'}>
+          {s.expiresAt ? clock(s.expiresAt - now) : '01:00'}
         </time>
         {s.phase === 'active' && (
           <button className="pill" aria-label="Manage session" onClick={manage}>
@@ -80,13 +88,12 @@ function Top({ manage }: { manage: () => void }) {
         >
           {light ? <Moon /> : <Sun />}
         </button>
-        <a className="github" target="_blank" rel="noreferrer" href={'https://github.com/' + repo}>
-          <Star size={16} />
-          <span>
-            Star<span className="extra"> on GitHub</span>
-          </span>
-          {stars !== undefined && <span className="count">{stars.toLocaleString()}</span>}
-        </a>
+        <StarsButton
+          base={stars ?? 0}
+          href={'https://github.com/' + repo}
+          label="UniShare"
+          tooltipPlacement="bottom"
+        />
       </div>
     </header>
   )
@@ -122,6 +129,20 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
         {error && <ErrorText />}
       </section>
     </dialog>
+  )
+}
+function SleepModal({ expiresAt }: { expiresAt: number }) {
+  const now = useNow()
+  return (
+    <Modal title="Sleep mode" close={() => session.extend()}>
+      <p>
+        No activity for 20 seconds. This session is in sleep mode and will end in{' '}
+        <time>{clock(expiresAt - now)}</time>.
+      </p>
+      <button className="primary" onClick={() => session.extend()}>
+        Wake up session
+      </button>
+    </Modal>
   )
 }
 function ErrorText() {
@@ -188,6 +209,7 @@ function InviteBox() {
   const [qr, showQr] = useState(false)
   const [url, setUrl] = useState('')
   const [copied, setCopied] = useState('')
+  const [rotating, setRotating] = useState(false)
   const now = useNow()
   const expired = !invite || now >= invite.expiresAt
   useEffect(() => {
@@ -249,9 +271,16 @@ function InviteBox() {
             </>
           )}
         </small>
-        <button className="quiet" onClick={() => run(session.rotate())}>
+        <button
+          className="quiet"
+          disabled={rotating}
+          onClick={() => {
+            setRotating(true)
+            run(session.rotate().finally(() => setRotating(false)))
+          }}
+        >
           <RefreshCw size={14} />
-          New code
+          {rotating ? 'Updating…' : 'New code'}
         </button>
       </div>
       {qr && !expired && (
@@ -516,10 +545,6 @@ export function App({ invite }: { invite?: string }) {
     else await session.leave()
     close()
   }
-  async function drive() {
-    if (onIdle) await session.start()
-    if (session.peer) show('Drive')
-  }
   const prompt = s.prompts[0]
   return (
     <div className="screen" onPointerDown={session.activity} onKeyDown={session.activity}>
@@ -611,7 +636,7 @@ export function App({ invite }: { invite?: string }) {
                 <section className="card clouds">
                   <h2>Cloud services</h2>
                   <div className="providers">
-                    <button disabled={!onIdle && !active} onClick={() => run(drive())}>
+                    <button disabled={!onIdle && !active} onClick={() => show('Drive')}>
                       <Triangle size={16} />
                       Drive{s.drive && <Check size={13} />}
                     </button>
@@ -822,14 +847,7 @@ export function App({ invite }: { invite?: string }) {
           </div>
         </Modal>
       )}
-      {s.warning && (
-        <Modal title="Session expiring" close={() => session.extend()}>
-          <p>This session will end after 30 minutes of inactivity.</p>
-          <button className="primary" onClick={() => session.extend()}>
-            Extend session
-          </button>
-        </Modal>
-      )}
+      {s.warning && <SleepModal expiresAt={s.expiresAt} />}
     </div>
   )
 }

@@ -121,6 +121,7 @@ export class Session {
   private activeTimer?: ReturnType<typeof setInterval>
   private lastAction = 0
   private typingTimer?: ReturnType<typeof setTimeout>
+  private rotating?: Promise<void>
   constructor(api: API) {
     this.api = api
   }
@@ -142,8 +143,12 @@ export class Session {
     if (!this.peer) throw new Error('Start a session first.')
     return this.api.request<T>(path, body, this.peer, { signal })
   }
-  async start() {
+  async start(options: { allowEmpty?: boolean } = {}) {
     if (this.state.phase !== 'idle') return
+    if (!options.allowEmpty && !this.state.items.length) {
+      this.set({ error: 'Select at least one file before starting a session.' })
+      return
+    }
     const gen = ++this.generation
     this.set({ phase: 'starting', host: true, error: '' })
     try {
@@ -236,7 +241,7 @@ export class Session {
           {
             denied: 'Join request declined or expired.',
             removed: 'You were removed from this session.',
-            timeout: 'Session expired after inactivity.',
+            timeout: 'Session expired after 1 minute of inactivity.',
             locked: 'Session closed by an administrator.',
             host_ended: 'The sender ended the session.',
           }[m.reason],
@@ -288,7 +293,7 @@ export class Session {
         if (!this.activeTimer)
           this.activeTimer = setInterval(() => {
             if (this.controllers.size) this.activity()
-          }, 15000)
+          }, 10000)
         if (initial && this.state.host && this.state.items.length) this.publish(this.state.items)
         for (const id of this.keys.keys()) {
           if (m.peers.some((p) => p.peerId === id)) {
@@ -394,12 +399,21 @@ export class Session {
     this.links.delete(peerId)
   }
   extend() {
-    this.emit({ type: 'EXTEND_SESSION' })
+    if (this.socket?.readyState === 1) this.emit({ type: 'EXTEND_SESSION' })
+    else this.fail(new Error('Waiting for the session to reconnect.'))
   }
-  async rotate() {
+  rotate() {
+    if (this.rotating) return this.rotating
     const self = this.peer
-    const invite = await this.request<Invite>('/code', {})
-    if (this.peer === self) this.set({ invite, prompts: [], error: '' })
+    const task = this.request<Invite>('/code', {})
+      .then((invite) => {
+        if (this.peer === self) this.set({ invite, prompts: [], error: '' })
+      })
+      .finally(() => {
+        if (this.rotating === task) this.rotating = undefined
+      })
+    this.rotating = task
+    return task
   }
   get hostId() {
     return this.state.peers.find((p) => p.role === 'host')?.peerId ?? ''
@@ -752,6 +766,7 @@ export class Session {
     this.peer = undefined
     this.guestKey = undefined
     this.retry = 0
+    this.rotating = undefined
     socket?.close()
     clearInterval(this.activeTimer)
     this.activeTimer = undefined

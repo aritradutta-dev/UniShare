@@ -39,7 +39,7 @@ The smoke test creates a temporary host and guest, verifies approval, transfer l
 - The folder button packs up to 2,000 files totaling 64 MiB into a ZIP. For larger folders, select a prebuilt ZIP. A transfer list can contain up to 200 files within the 64 KiB metadata limit.
 - Google Drive supports account linking, file selection and downloads when configured. The Dropbox and OneDrive buttons open the device file picker for locally synced files. MEGA account access is outside this build.
 - The host forwards text and small attachments between guests. Attachments above 365 KiB use a direct connection. Large guest attachments go to the host only. Camera controls use the device's photo and video picker. Photos taken through the photo control are re-encoded as JPEG. Videos and regular attachments retain their original metadata.
-- The invite lasts five minutes. The room can have five guests and expires after 30 minutes of inactivity. Refreshing clears local keys and selected files. Only the theme preference persists in local storage.
+- The invite lasts five minutes. The room can have five guests, enters sleep mode after 20 seconds of inactivity, and expires after 1 minute of inactivity. Refreshing clears local keys and selected files. Only the theme preference persists in local storage.
 
 ## Verification
 
@@ -52,7 +52,7 @@ The smoke test creates a temporary host and guest, verifies approval, transfer l
 
 With Vite running, open [the WebRTC check](http://localhost:5173/test/loopback.html) to transfer 3,145,767 deterministic bytes over two browser peers in one tab. The test uses no STUN or TURN service. Repeat the normal pairing flow between two devices over HTTPS before a demo.
 
-The runtime test accelerates the warning and timeout to 500 ms and 1.2 s. Deployment uses 25 and 30 minutes. No provider credentials are needed for automated tests.
+The runtime test accelerates the sleep warning and timeout to 500 ms and 1.2 s. Deployment uses 20 seconds (sleep mode) and 1 minute (session expiry). No provider credentials are needed for automated tests.
 
 ## Deployment checklist
 
