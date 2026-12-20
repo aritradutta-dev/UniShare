@@ -104,6 +104,7 @@ async function picker(onPick: (files: DriveFile[]) => void) {
     .enableFeature(p.Feature.MULTISELECT_ENABLED)
     .setDeveloperKey(key)
     .setAppId(project)
+    .setOrigin(location.origin)
     .setOAuthToken(accessToken)
     .addView(new p.DocsView().setIncludeFolders(true))
     .setCallback((data: { action: string; docs: DriveFile[] }) => {
