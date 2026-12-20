@@ -607,7 +607,6 @@ strong {
 :root[data-theme='light'] .upload {
   color: var(--tint-ink);
 }
-.sample,
 .share .pill {
   background: var(--card);
 }

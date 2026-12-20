@@ -55,6 +55,7 @@ type State = {
   typing: string
   activity: Activity[]
   error: string
+  notice?: { title: string; message: string }
   drive: boolean
   chat: boolean
   unread: number
@@ -73,6 +74,7 @@ const fresh = (): State => ({
   typing: '',
   activity: [],
   error: '',
+  notice: undefined,
   drive: false,
   chat: false,
   unread: 0,
@@ -215,7 +217,13 @@ export class Session {
       if (this.socket !== ws) return
       if (e.code === 4001 || e.code === 4000 || ++this.retry > 6) {
         this.reset(
-          e.code === 4000 ? 'Session opened on another connection.' : 'Session ended or expired.',
+          '',
+          e.code === 4000
+            ? { title: 'Session moved', message: 'Session opened on another connection.' }
+            : {
+                title: 'Session expired',
+                message: 'This session ended or expired. Start a new session or enter a new code to reconnect.',
+              },
         )
         return
       }
@@ -238,12 +246,28 @@ export class Session {
         break
       case 'SESSION_ENDED':
         this.reset(
+          '',
           {
-            denied: 'Join request declined or expired.',
-            removed: 'You were removed from this session.',
-            timeout: 'Session expired after 1 minute of inactivity.',
-            locked: 'Session closed by an administrator.',
-            host_ended: 'The sender ended the session.',
+            denied: {
+              title: 'Request declined',
+              message: 'Your join request was declined or expired.',
+            },
+            removed: {
+              title: 'Removed from session',
+              message: 'You were removed from this session.',
+            },
+            timeout: {
+              title: 'Session expired',
+              message: 'Session expired after 1 minute of inactivity.',
+            },
+            locked: {
+              title: 'Session closed',
+              message: 'Session closed by an administrator.',
+            },
+            host_ended: {
+              title: 'Session ended',
+              message: 'The sender ended the session.',
+            },
           }[m.reason],
         )
         break
@@ -759,7 +783,7 @@ export class Session {
     if (self) await this.request(this.state.host ? '/end' : '/leave', {})
     if (!this.peer || self === this.peer) this.reset()
   }
-  reset(error = '') {
+  reset(error = '', notice?: { title: string; message: string }) {
     ++this.generation
     const socket = this.socket
     this.socket = undefined
@@ -780,6 +804,6 @@ export class Session {
     this.attachments.clear()
     this.keys.clear()
     this.relays.clear()
-    this.set({ ...fresh(), error }, true)
+    this.set({ ...fresh(), error, notice }, true)
   }
 }

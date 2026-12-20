@@ -503,15 +503,13 @@ export function App({ invite }: { invite?: string }) {
     if (s.host && s.phase === 'active' && matchMedia('(max-width:767px)').matches)
       right.current?.scrollIntoView({ behavior: 'smooth' })
   }, [s.phase, s.host])
+  useEffect(() => {
+    if (s.notice) show(undefined)
+  }, [s.notice])
   const close = () => show(undefined)
   function select(files: File[]) {
     setScanned(undefined)
     run(session.add(files))
-  }
-  async function sample() {
-    const res = await fetch('/UniShare.pdf')
-    if (!res.ok) throw new Error('Sample unavailable.')
-    select([new File([await res.blob()], 'UniShare.pdf', { type: 'application/pdf' })])
   }
   async function zip(files: File[]) {
     if (!files.length) return
@@ -623,13 +621,6 @@ export function App({ invite }: { invite?: string }) {
                     >
                       <CloudUpload size={25} />
                       <span>{busy ? 'Preparing folder…' : 'Drag or select files'}</span>
-                    </button>
-                    <button
-                      className="pill sample"
-                      disabled={busy || (!s.host && !onIdle)}
-                      onClick={() => run(sample())}
-                    >
-                      Load sample PDF
                     </button>
                   </div>
                 </section>
@@ -848,6 +839,14 @@ export function App({ invite }: { invite?: string }) {
         </Modal>
       )}
       {s.warning && <SleepModal expiresAt={s.expiresAt} />}
+      {s.notice && (
+        <Modal title={s.notice.title} close={() => session.set({ notice: undefined })}>
+          <p>{s.notice.message}</p>
+          <button className="primary" onClick={() => session.set({ notice: undefined })}>
+            OK
+          </button>
+        </Modal>
+      )}
     </div>
   )
 }
