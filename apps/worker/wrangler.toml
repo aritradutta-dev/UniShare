@@ -1,0 +1,33 @@
+name = "unishare-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[durable_objects.bindings]]
+name = "SESSION_DO"
+class_name = "SessionDO"
+
+[[durable_objects.bindings]]
+name = "CODE_LOCK_DO"
+class_name = "CodeLockDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SessionDO", "CodeLockDO"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "unishare-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[analytics_engine_datasets]]
+binding = "ANALYTICS"
+dataset = "unishare_metrics"
+
+[vars]
+APP_ORIGIN = "http://localhost:5173"
+SESSION_IDLE_WARN_MS = "1500000"
+SESSION_IDLE_KILL_MS = "1800000"
+RELAY_SESSION_CAP_BYTES = "5368709120"
+B2_ENDPOINT = "https://s3.us-west-004.backblazeb2.com"
+B2_BUCKET = "unishare-relay-ephemeral"

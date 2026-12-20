@@ -1,0 +1,13 @@
+{
+  "name": "@unishare/shared",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./protocol": "./src/protocol.ts",
+    "./crypto": "./src/crypto.ts",
+    "./constants": "./src/constants.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

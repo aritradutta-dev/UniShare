@@ -1,0 +1,22 @@
+{
+  "name": "@unishare/worker",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test:edge": "node test/run-edge.mjs"
+  },
+  "dependencies": {
+    "@unishare/shared": "workspace:*",
+    "hono": "4.13.24",
+    "zod": "4.6.7",
+    "aws4fetch": "1.0.20",
+    "fast-xml-parser": "5.9.2"
+  },
+  "devDependencies": {
+    "wrangler": "^4.92.0",
+    "esbuild": "0.28.2",
+    "workerd": "1.20260515.1"
+  }
+}
